@@ -76,9 +76,8 @@ function paragraphHeadingControl(id, visible) {
 }
 
 function renderPassageParagraph(paragraph, selected, returnLink, match, visible = false) {
-  const {id, role, sectionTitle, sentences, dialogueTurns, pdfPages} = paragraph;
+  const {id, role, sectionTitle, sentences, dialogueTurns} = paragraph;
   const heading = sectionTitle ? bilingualLine(sectionTitle, 'section.' + id, selected, returnLink, true) : '';
-  const pageLabel = pdfPages?.length ? `<small class="pdf-page">原 PDF 第 ${esc(pdfPages.join('–'))} 页</small>` : '';
   const lines = sentences.map((sentence, i) => bilingualLine(sentence, id + '.' + (i + 1), selected, returnLink));
   let body = lines.join(' ');
   if (dialogueTurns?.length) {
@@ -93,7 +92,7 @@ function renderPassageParagraph(paragraph, selected, returnLink, match, visible 
     <span class="heading-number">${esc(match[0])}</span>
     <span><strong lang="en">${esc(match[1])}</strong><span class="heading-translation">${esc(match[2])}</span></span>
   </div>` : '';
-  return `<section class="passage-section" id="p-${esc(id)}">${heading}<div class="paragraph-bar"><h3 class="para-title"><span class="para-id">${esc(id)}</span>${esc(role)}${pageLabel}</h3>${toggle}</div>${matchedTitle}<div>${body}</div>${paragraphGist(paragraph)}</section>`;
+  return `<section class="passage-section" id="p-${esc(id)}">${heading}<div class="paragraph-bar"><h3 class="para-title"><span class="para-id">${esc(id)}</span>${esc(role)}</h3>${toggle}</div>${matchedTitle}<div>${body}</div>${paragraphGist(paragraph)}</section>`;
 }
 
 function renderLogicStep([span, action], index, grouped) {
@@ -290,5 +289,5 @@ function studyAction(el){
   const scroll=el.closest('[data-scroll]');if(scroll)scrollElement(scroll.dataset.scroll,true)
 }
 
-export {studyPage,afterStudy,studyAction};
+export {studyPage,afterStudy,studyAction,groupNames};
 
