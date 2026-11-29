@@ -2,7 +2,9 @@ import {icon,esc,url,labelRef,partStamp,safeGet,safeSet,announce} from './ui.js'
 import {studyPage,afterStudy,studyAction,groupNames} from './study.js?v=1a268a6b4a';
 const main=document.querySelector('#main');
 const countEl=document.querySelector('#mark-count');
-const gridFilters={index:{part:'all',scope:'all',type:'all',q:'',page:0},bookmarks:{part:'all',scope:'all',type:'all',q:'',page:0}};
+const topics = ['科技', '文化', '动植物', '环境', '历史', '教育', '心理', '医学健康', '经济管理', '公共社会'];
+const defaultFilters = {part:'all', scope:'all', type:'all', topic:'all', q:'', page:0};
+const gridFilters = {index:{...defaultFilters}, bookmarks:{...defaultFilters}};
 const scrollPositions={index:0,bookmarks:0};
 const parts = ['P1', 'P2', 'P3'];
 const featuredKey = 'ruby.ielts.recall.featured-articles.v1';
@@ -119,9 +121,14 @@ function hero(){
 function listChrome(bookmarks){
   const f=activeFilter;
   const categories=[['all','全部题型'],['heading','Heading'],['contain','Contain'],['mc','选择题'],['tf','判断题'],['fill','填空题'],['match','匹配题'],['short','简答题'],['reading','纯阅读']];
+  const topicOptions = topics.map(topic => `<option value="${esc(topic)}"${selected(f.topic,topic)}>${esc(topic)}</option>`).join('');
   const buttons=[['all','全部'],['P1','P1'],['P2','P2'],['P3','P3']].map(([id,label])=>`<button class="${f.part===id?'active':''}" data-part="${id}" aria-pressed="${f.part===id}">${label}</button>`).join('');
   const subtitle=bookmarks?'书签保存在当前浏览器。':`<a class="new-passage" href="${esc(url('internal-promotion-or-external-hiring','questions'))}">新整理 · 企业高管该内部提拔还是外聘？（P2）</a>`;
-  return `<section class="index-section" aria-labelledby="index-title"><div class="section-line"><div><h2 id="index-title">${bookmarks?'已加书签的篇目':'篇目索引'}</h2><p class="section-info">${subtitle}</p></div><label class="search">${icon('search')}<input aria-label="搜索英文篇名或中文名" id="search" type="search" placeholder="搜索英文篇名或中文名" value="${esc(f.q)}"></label></div><div class="controls"><div class="part-switch" role="group" aria-label="按篇章分类">${buttons}</div><div class="selects"><label class="select-wrap"><select id="scope" aria-label="篇目范围"><option value="all"${selected(f.scope,'all')}>全部篇目</option><option value="highlight"${selected(f.scope,'highlight')}>只看高亮</option></select>${icon('chevron')}</label><label class="select-wrap"><select id="type" aria-label="筛选题型">${categories.map(([v,t])=>`<option value="${v}"${selected(f.type,v)}>${t}</option>`).join('')}</select>${icon('chevron')}</label></div></div><div id="result-list"></div></section>`;
+  return `<section class="index-section" aria-labelledby="index-title"><div class="section-line"><div><h2 id="index-title">${bookmarks?'已加书签的篇目':'篇目索引'}</h2><p class="section-info">${subtitle}</p></div><label class="search">${icon('search')}<input aria-label="搜索英文篇名或中文名" id="search" type="search" placeholder="搜索英文篇名或中文名" value="${esc(f.q)}"></label></div><div class="controls"><div class="part-switch" role="group" aria-label="按篇章分类">${buttons}</div><div class="selects">
+    <label class="select-wrap"><select id="scope" aria-label="篇目范围"><option value="all"${selected(f.scope,'all')}>全部篇目</option><option value="highlight"${selected(f.scope,'highlight')}>只看高亮</option></select>${icon('chevron')}</label>
+    <label class="select-wrap"><select id="type" aria-label="筛选题型">${categories.map(([v,t])=>`<option value="${v}"${selected(f.type,v)}>${t}</option>`).join('')}</select>${icon('chevron')}</label>
+    <label class="select-wrap"><select id="topic" aria-label="筛选主题"><option value="all"${selected(f.topic,'all')}>全部主题</option>${topicOptions}</select>${icon('chevron')}</label>
+  </div></div><div id="result-list"></div></section>`;
 }
 function catalogRow(a){
   const names={heading:'Heading',contain:'Contain',tf:'判断',mc:'选择',fill:'填空',match:'匹配',ending:'句尾匹配',short:'简答'};
@@ -137,7 +144,14 @@ function catalogRow(a){
 function lower(s){return String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[\s’‘'"?.:·()\-_–—]/g,'')}
 function matched(){
   const f=activeFilter,term=lower(f.q.trim());
-  return catalog.filter(a=>(pageNow!=='bookmarks'||marks.has(a.id))&&(f.part==='all'||f.part===a.part)&&(f.scope!=='highlight'||a.highlight)&&(f.type==='all'||a.types?.includes(f.type))&&(!term||lower(a.en+' '+a.zh+' '+(a.aliases||[]).join(' ')).includes(term))).sort((a,b)=>a.part.localeCompare(b.part)||a.en.localeCompare(b.en,'en'));
+  return catalog.filter(a =>
+    (pageNow !== 'bookmarks' || marks.has(a.id)) &&
+    (f.part === 'all' || f.part === a.part) &&
+    (f.scope !== 'highlight' || a.highlight) &&
+    (f.type === 'all' || a.types?.includes(f.type)) &&
+    (f.topic === 'all' || f.topic === a.topic) &&
+    (!term || lower(a.en+' '+a.zh+' '+(a.aliases||[]).join(' ')).includes(term))
+  ).sort((a,b)=>a.part.localeCompare(b.part)||a.en.localeCompare(b.en,'en'));
 }
 function drawList(speak=false){
   const f=activeFilter;if(!f)return;
@@ -244,10 +258,10 @@ document.addEventListener('click',e=>{
   if(btn.hasAttribute('data-page')){
     activeFilter.page+=Number(btn.dataset.page);drawList();document.querySelector('.controls').scrollIntoView({behavior:'instant',block:'start'});announce('第 '+(activeFilter.page+1)+' 页');
   }
-  if(btn.hasAttribute('data-reset')){Object.assign(activeFilter,{part:'all',type:'all',scope:'all',page:0,q:''});document.querySelector('.index-section').outerHTML=listChrome(pageNow==='bookmarks');drawList(true);document.querySelector('#search').focus()}
+  if(btn.hasAttribute('data-reset')){Object.assign(activeFilter,defaultFilters);document.querySelector('.index-section').outerHTML=listChrome(pageNow==='bookmarks');drawList(true);document.querySelector('#search').focus()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='search'&&activeFilter){activeFilter.q=e.target.value;activeFilter.page=0;drawList(true)}});
-document.addEventListener('change',e=>{if(activeFilter&&['scope','type'].includes(e.target.id)){activeFilter[e.target.id]=e.target.value;activeFilter.page=0;drawList(true)}});
+document.addEventListener('change',e=>{if(activeFilter&&['scope','type','topic'].includes(e.target.id)){activeFilter[e.target.id]=e.target.value;activeFilter.page=0;drawList(true)}});
 window.addEventListener('storage',e=>{if(e.key!=='ruby.ielts.recall.bookmarks.v1')return;const value=safeGet(e.key,null);if(Array.isArray(value)){marks=new Set(value);route()}});
 window.addEventListener('hashchange',route);
 document.querySelector('#nav-marks .icon-place').innerHTML=icon('bookmark');
