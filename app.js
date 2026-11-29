@@ -1,14 +1,12 @@
-import {icon,esc,url,partStamp,safeGet,safeSet,announce} from './ui.js';
-import {studyPage,afterStudy,studyAction} from './study.js?v=239f556723';
+import {icon,esc,url,labelRef,partStamp,safeGet,safeSet,announce} from './ui.js';
+import {studyPage,afterStudy,studyAction,groupNames} from './study.js?v=1a268a6b4a';
 const main=document.querySelector('#main');
 const countEl=document.querySelector('#mark-count');
 const gridFilters={index:{part:'all',scope:'all',type:'all',q:'',page:0},bookmarks:{part:'all',scope:'all',type:'all',q:'',page:0}};
 const scrollPositions={index:0,bookmarks:0};
-const slides=[
-  {id:'d702d3204720',kind:'判断与填空',ref:'第 4 段',quote:'More graphite helped make a pencil mark that was <mark>softer, thicker and darker</mark>.',group:'g-tf'},
-  {id:'248b3d39aaa3',kind:'Heading · 段落标题',ref:'A 段',quote:'<mark>These features</mark> enable birds to come and go with the seasons.',group:'g-heading'},
-  {id:'19404737786c',kind:'Contain · 信息匹配',ref:'D 段',quote:'People will risk a lot <mark>to prevent a loss</mark>, she notes …',group:'g-contain'}
-];
+const parts = ['P1', 'P2', 'P3'];
+const featuredKey = 'ruby.ielts.recall.featured-articles.v1';
+let featuredArticles;
 const PAGE_SIZE=12;
 const stored=safeGet('ruby.ielts.recall.bookmarks.v1',[]);
 let marks=new Set(Array.isArray(stored)?stored:[]);
@@ -46,14 +44,77 @@ function getJson(path) {
 function selected(a,b){return a===b?' selected':''}
 function navStyle(page){document.querySelector('#nav-index').classList.toggle('active',page==='index');document.querySelector('#nav-marks').classList.toggle('active',page==='bookmarks');for(const [id,name] of [['nav-index','index'],['nav-marks','bookmarks']]){const link=document.getElementById(id);if(page===name)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}}
 function star(a){const on=marks.has(a.id);return `<button class="star" data-book="${esc(a.id)}" aria-pressed="${on}" aria-label="${on?'移除':'添加'}《${esc(a.en)}》书签" title="${on?'已加书签':'加入书签'}">${icon('bookmark')}</button>`}
-function featureCard(){
-  const info=slides[slide],article=byId.get(info.id);
-  const tabs=slides.map((item,i)=>`<button data-slide="${i}" aria-pressed="${slide===i}" aria-label="${byId.get(item.id).part} ${esc(byId.get(item.id).zh)}">P${i+1}</button>`).join('');
-  return `<div class="file-tabs" role="group" aria-label="切换速记卡">${tabs}</div><div class="file-card"><div class="file-top"><span>${icon('cards')}　速记卡</span><span>${esc(info.kind)}</span></div><h2 class="file-title" lang="en">${esc(article.en)}</h2><p class="file-sub">${esc(article.zh)}</p><blockquote class="file-quote" lang="en">${info.quote}</blockquote><div class="card-foot"><span class="file-note">${esc(info.ref)} · 原文摘句</span><a class="text-link" href="${esc(url(article.id,'questions',{at:info.group}))}">打开这篇速记 ${icon('book')}</a></div></div>`;
+function pickFeaturedArticles() {
+  const previous = safeGet(featuredKey, {});
+  const picks = [];
+  for (const part of parts) {
+    const articles = catalog.filter(article => article.part === part);
+    if (!articles.length) continue;
+    const pool = articles.length > 1 ? articles.filter(article => article.id !== previous?.[part]) : articles;
+    picks.push(pool[Math.floor(Math.random() * pool.length)]);
+  }
+  safeSet(featuredKey, Object.fromEntries(picks.map(article => [article.part, article.id])));
+  return picks;
+}
+
+function excerptMarkup(sentence, vocabulary) {
+  const text = sentence.trim().replace(/\s+/g, ' ');
+  const excerpt = text.length > 155 ? text.slice(0, 155).replace(/\s+\S*$/, '') + '…' : text;
+  for (const [term] of vocabulary || []) {
+    if (!term) continue;
+    const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp('\\b' + pattern + '\\b', 'i').exec(excerpt);
+    if (match) return esc(excerpt.slice(0, match.index)) + '<mark>' + esc(match[0]) + '</mark>' + esc(excerpt.slice(match.index + match[0].length));
+  }
+  return esc(excerpt);
+}
+
+function fillFeaturedCard(card, article, note) {
+  const group = note.groups[0];
+  const question = group?.items[0];
+  const first = note.paragraphs[0];
+  const ref = question?.ref || question?.refs?.[0] || question?.correct?.[0]?.[3] || first?.topicRef || '';
+  const [id, number] = ref.split('.');
+  const paragraph = note.paragraphs.find(p => p.id === id) || first;
+  const sentence = paragraph?.sentences[Number(number) - 1]?.[0] || paragraph?.sentences[0]?.[0];
+  const background = article.sourceKind === 'background';
+  const excerptLabel = background ? '背景摘句' : article.sourceLabel?.includes('回忆') ? '回忆版摘句' : '原文摘句';
+  card.querySelector('.file-kind').textContent = group ? (groupNames[group.subtype] || groupNames[group.type] || '题目速记') : background ? '背景阅读' : '纯阅读';
+  card.querySelector('.text-link').href = group ? url(article.id, 'questions', {at: 'g-' + group.type}) : url(article.id);
+  const quote = card.querySelector('.file-quote');
+  if (sentence) {
+    quote.lang = 'en';
+    quote.innerHTML = excerptMarkup(sentence, note.vocabulary);
+    card.querySelector('.file-note').textContent = labelRef(paragraph.id) + ' · ' + excerptLabel;
+  } else {
+    quote.hidden = true;
+  }
+}
+
+function showFeature() {
+  const host = document.getElementById('feature');
+  featuredArticles ??= pickFeaturedArticles();
+  if (!featuredArticles.length) { host.hidden = true; return; }
+  if (!featuredArticles[slide]) slide = 0;
+  const article = featuredArticles[slide];
+  const tabs = featuredArticles.map((item, i) => `<button type="button" data-slide="${i}" aria-pressed="${slide === i}" aria-label="${esc(item.part)} ${esc(item.zh)}">${esc(item.part)}</button>`).join('');
+  const hasQuestions = article.types?.some(type => type !== 'reading');
+  host.innerHTML = `<div class="file-tabs" role="group" aria-label="切换速记卡">${tabs}</div>
+    <div class="file-card"><div class="file-top"><span>${icon('cards')}　速记卡</span><span class="file-kind"></span></div>
+      <h2 class="file-title" lang="en">${esc(article.en)}</h2><p class="file-sub">${esc(article.zh)}</p>
+      <blockquote class="file-quote">正在载入摘句…</blockquote>
+      <div class="card-foot"><span class="file-note"></span><a class="text-link" href="${esc(url(article.id, hasQuestions ? 'questions' : 'article'))}">打开这篇速记 ${icon('book')}</a></div>
+    </div>`;
+  const card = host.querySelector('.file-card');
+  getJson('notes/' + article.id + '.json').then(note => {
+    if (card.isConnected) fillFeaturedCard(card, article, note);
+  }, () => {
+    if (card.isConnected) card.querySelector('.file-quote').textContent = '摘句暂时未能载入。';
+  });
 }
 function hero(){
-  const stats=['P1','P2','P3'].map(part=>`<div><dd>${catalog.filter(a=>a.part===part).length}</dd><dt>${part} 篇目</dt></div>`).join('');
-  return `<section class="hero"><div class="hero-left"><div class="hero-kicker" lang="en">IELTS ACADEMIC READING</div><h1>雅思阅读<span>速记本</span></h1><p class="hero-date">中英逐句对照 · 题型速记 · 语言考点</p><dl class="stats">${stats}</dl></div><div class="feature" id="feature">${featureCard()}</div></section>`;
+  const stats=parts.map(part=>`<div><dd>${catalog.filter(a=>a.part===part).length}</dd><dt>${part} 篇目</dt></div>`).join('');
+  return `<section class="hero"><div class="hero-left"><div class="hero-kicker" lang="en">IELTS ACADEMIC READING</div><h1>雅思阅读<span>速记本</span></h1><p class="hero-date">中英逐句对照 · 题型速记 · 语言考点</p><dl class="stats">${stats}</dl></div><div class="feature" id="feature"></div></section>`;
 }
 function listChrome(bookmarks){
   const f=activeFilter;
@@ -93,6 +154,7 @@ function listPage(name,restore){
   const bookmarks=name==='bookmarks';navStyle(name);
   document.title=(bookmarks?'我的书签':'篇目索引')+' · Ruby 雅思阅读速记';
   main.innerHTML=`<div class="shell home">${bookmarks?`<section class="book-hero"><h1>我的书签</h1><p>已收藏 ${marks.size} 个篇目</p></section>`:hero()}${listChrome(bookmarks)}</div>`;
+  if (!bookmarks) showFeature();
   drawList();
   requestAnimationFrame(()=>window.scrollTo({top:restore?scrollPositions[name]:0,behavior:'instant'}));
 }
@@ -175,7 +237,7 @@ document.addEventListener('click',e=>{
   if(pageNow==='read'){studyAction(el);return}
   const btn=el.closest('button');if(!btn)return;
   if(btn.hasAttribute('data-slide')){
-    slide=Number(btn.dataset.slide);const host=document.getElementById('feature');host.innerHTML=featureCard();host.querySelector(`[data-slide="${slide}"]`).focus({preventScroll:true});return
+    slide=Number(btn.dataset.slide);showFeature();document.querySelector(`#feature [data-slide="${slide}"]`).focus({preventScroll:true});return
   }
   if(!activeFilter)return;
   if(btn.dataset.part){activeFilter.part=btn.dataset.part;activeFilter.page=0;for(const b of document.querySelectorAll('[data-part]')){const on=b.dataset.part===activeFilter.part;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}drawList(true)}
