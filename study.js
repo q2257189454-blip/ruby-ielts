@@ -1,6 +1,6 @@
 import {icon,esc,url,labelRef,partStamp,safeGet,safeSet} from './ui.js';
 const groupNames={heading:'Heading · 段落标题',contain:'Contain · 段落信息匹配',mc:'选择题',tf:'判断题 · T / F / NG',yn:'观点判断 · Y / N / NG',fill:'填空题',wordbank:'选词填空',short:'简答题',ending:'句尾匹配',match:'信息配对'};
-const shortNames={heading:'Heading',contain:'Contain',mc:'选择',tf:'T / F / NG',yn:'Y / N / NG',ynng:'Y / N / NG',fill:'填空',wordbank:'选词',short:'简答',ending:'句尾匹配',match:'配对'};
+const shortNames={diagram:'图示标注',heading:'Heading',contain:'Contain',mc:'选择',tf:'T / F / NG',yn:'Y / N / NG',ynng:'Y / N / NG',fill:'填空',wordbank:'选词',short:'简答',ending:'句尾匹配',match:'配对'};
 const groupHints={heading:'从段落要点回想正确标题。',contain:'从题干中的细节回想它出现的段落。',mc:'点开题干，查看正确选项的中英文。',tf:'对照原文的事实，检查对象、范围和时间。',yn:'判断陈述是否符合作者的观点。',fill:'看保留空格的中文，回想英文原词。',wordbank:'根据中文空格回想英文词库中的答案。',short:'先用中文回想，再检查英文答案。',ending:'读完句首，回想能使原意完整的句尾。',match:'从题干的观点或特征定位对应的人物、地点或类别。'};
 const modes=[['parallel','逐句对照'],['original','只看原文'],['recall','遮住译文']];
 const zhTitles={article:'文章内容',questions:'题目速记',language:'语言考点'};
@@ -12,7 +12,7 @@ const openHeadings = new Map();
 function addr(ref,note){if(!ref)return '';const [p,s]=ref.split('.');return note.paragraphs.find(x=>x.id===p)?.sentences[Number(s)-1]?.[0]||''}
 function loc(id,ref,returnTo,from='questions'){if(!ref)return '';return `<a class="ref-link" href="${esc(url(id,'article',{at:ref,rev:referenceRevision,back:returnTo,from}))}">${icon('pin')}${esc(labelRef(ref))}</a>`}
 function jumpLink(target,txt){return `<button type="button" class="q-shortcut" data-scroll="${esc(target)}">${esc(txt)}</button>`}
-function toolsMode(){return `<div class="mode" role="group" aria-label="原文显示方式">${modes.map(([key,name])=>`<button type="button" data-mode="${key}" class="${textMode===key?'active':''}" aria-pressed="${textMode===key}">${name}</button>`).join('')}</div>`}
+function toolsMode(guide){return `<div class="mode" role="group" aria-label="阅读显示方式">${modes.map(([key,name])=>`<button type="button" data-mode="${key}" class="${textMode===key?'active':''}" aria-pressed="${textMode===key}">${guide && key==='original'?'只看英文':name}</button>`).join('')}</div>`}
 function asideLinks(rows,detail){return `<aside class="aside"><div class="aside-head"><h2>本页目录</h2>${icon('list')}</div><nav aria-label="本页目录">${rows.map(([id,t])=>`<button data-scroll="${esc(id)}">${esc(t)}</button>`).join('')}</nav>${detail?`<small>${esc(detail)}</small>`:''}</aside>`}
 
 function paragraphGist(paragraph, inDirectory = false) {
@@ -24,8 +24,8 @@ function paragraphGist(paragraph, inDirectory = false) {
   return `<details class="${inDirectory ? 'directory-gist' : 'paragraph-gist'}"><summary aria-label="${esc(label)}"><span>${esc(title)}</span>${icon('chevron')}</summary><p>${esc(gist)}</p></details>`;
 }
 
-function articleDirectory(paragraphs, background) {
-  const sections = [['abstract', '文章大意'], ['logic', '行文逻辑'], ['passage', background ? '背景文与逐句翻译' : '原文与逐句翻译']];
+function articleDirectory(paragraphs, passageLabel) {
+  const sections = [['abstract', '文章大意'], ['logic', '行文逻辑'], ['passage', passageLabel]];
   const links = sections.map(([id, title]) => `<button type="button" data-scroll="${id}">${title}</button>`).join('');
   const entries = paragraphs.map(p => {
     const label = '定位到' + labelRef(p.id) + '正文';
@@ -126,8 +126,8 @@ function renderArticle(a,n,params){
   const outline = n.logic.map((step, index) => renderLogicStep(step, index, grouped)).join('');
   const flow=`<section class="study-card" id="logic"><h2>行文逻辑</h2><div class="logic-links${grouped ? ' study-outline' : ''}">${outline}</div><details class="para-briefs"><summary>逐段大意 <span class="chev">${icon('chevron')}</span></summary>${paragraphs.map(p=>`<div class="brief-row"><button data-scroll="p-${esc(p.id)}">${esc(labelRef(p.id))}${p.role?' · '+esc(p.role):''}</button><span>${esc(p.brief)}</span></div>`).join('')}</details></section>`;
   const paragraphNote = n.paragraphNote ? `<p class="section-hint">${esc(n.paragraphNote)}</p>` : '';
-  const text=`<section class="study-card para-card" id="passage" data-heading-note="${esc(headingKey)}"><div class="switch-line"><h2 class="source-heading">文章主体</h2><div class="passage-tools">${toolsMode()}${headingControl}</div></div>${paragraphNote}<div id="passage-body" class="${textMode==='original'?'original-only':textMode==='recall'?'hidden-zh':''}">${lead}${paragraphs.map(p => renderPassageParagraph(p, selected, returnLink, matches.get(p.id), visibleHeadings?.has(p.id))).join('')}${notes}</div></section>`;
-  return {main:overview+flow+text,side:articleDirectory(paragraphs,a.sourceKind==='background')};
+  const text=`<section class="study-card para-card" id="passage" data-heading-note="${esc(headingKey)}"><div class="switch-line"><h2 class="source-heading">${n.guideSource?'分段双语提要':'文章主体'}</h2><div class="passage-tools">${toolsMode(n.guideSource)}${headingControl}</div></div>${paragraphNote}<div id="passage-body" class="${textMode==='original'?'original-only':textMode==='recall'?'hidden-zh':''}">${lead}${paragraphs.map(p => renderPassageParagraph(p, selected, returnLink, matches.get(p.id), visibleHeadings?.has(p.id))).join('')}${notes}</div></section>`;
+  return {main:overview+flow+text,side:articleDirectory(paragraphs,n.guideSource?'分段双语提要':a.sourceKind==='background'?'背景文与逐句翻译':'原文与逐句翻译')};
 }
 function headingBank(opts,a,n,bankId){return `<details class="head-library"><summary>${icon('list')} 全部 ${opts.length} 个标题与中文 <span class="chev">${icon('chevron')}</span></summary><div class="head-opts">${opts.map(([num,en,zh,par,ref,why])=>`<div class="opt"><span class="opt-en" lang="en"><b>${esc(num)}</b>${esc(en)}</span><p>${esc(zh)}</p><details><summary>查看匹配或排除理由</summary><p><strong>${par?esc(par)+' 段':'干扰项'}</strong> · ${esc(why)}</p>${ref?`<blockquote class="evidence" lang="en">${esc(addr(ref,n))}</blockquote>${loc(a.id,ref,bankId)}`:''}</details></div>`).join('')}</div></details>`}
 function headingFlow(articleId, group, note) {
@@ -152,6 +152,11 @@ function questionChoices(choices) {
   return `<span class="q-choices" role="list" aria-label="备选项">${items}</span>`;
 }
 
+function questionDiagram(figure) {
+  if (!figure) return '';
+  return `<figure class="question-diagram"><a href="${esc(figure.src)}" target="_blank" rel="noopener" aria-label="打开结构图大图（新标签页）"><img src="${esc(figure.src)}" width="${esc(figure.width)}" height="${esc(figure.height)}" alt="${esc(figure.alt)}" loading="lazy"></a><figcaption>${esc(figure.caption)} · 点图可查看大图</figcaption></figure>`;
+}
+
 function summaryContext(group) {
   if (!group.context?.length) return '';
   const [title, translation] = group.contextTitle || [];
@@ -172,7 +177,7 @@ function questionCard(a,n,g,q){
     const initial=n.questionNote?'参考答案':g.type==='contain'?'所在段落':g.type==='heading'?'正确标题':'答案';
     const refs=[...new Set([q.ref,...(q.refs||[])].filter(Boolean))];
     const contextOnly=q.contextOnly||q.answer==='NOT GIVEN';
-    const evidenceLabel=q.evidenceLabel||(n.questionNote?'本页背景对照':contextOnly?'相关原文':'');
+    const evidenceLabel=q.evidenceLabel||(n.guideSource?'本页段意定位':n.questionNote?'本页背景对照':contextOnly?'相关原文':'');
     const referenceQuote=q.referenceQuote?`<span class="evidence-label">参考解析所引文字</span><blockquote class="evidence" lang="en">${esc(q.referenceQuote)}</blockquote>`:'';
     const evidence=g.type!=='ending'&&q.ref?`${evidenceLabel?`<span class="evidence-label">${esc(evidenceLabel)}</span>`:''}<blockquote class="evidence" lang="en">${esc(addr(q.ref,n))}</blockquote>`:'';
     const glossLabel = g.type === 'fill' ? '<span class="answer-label">答案中文</span> ' : '';
@@ -198,9 +203,10 @@ function questionView(a,n){
     const opts=g.type==='heading'&&g.options?.length?`<div id="${esc(bankId)}">${headingBank(g.options,a,n,bankId)}</div>`:'';
     const instruction=g.instructionsZh||g.hint||(g.instructions&&/[\u4e00-\u9fff]/u.test(g.instructions)?g.instructions:'')||groupHints[g.subtype]||groupHints[g.type]||'';
     const flow = g.type === 'heading' ? headingFlow(a.id, g, n) : '';
-    return `<section id="${esc(g.anchor)}" class="q-section"><h3>${esc(title(g))}<span class="range">Q${esc(g.range)}</span></h3><p class="group-hint">${esc(instruction)}</p>${summaryContext(g)}${opts}${bank}${g.items.map(q=>questionCard(a,n,g,q)).join('')}${flow}</section>`;
+    const directions = n.guideSource && g.instructions ? `<p class="group-hint" lang="en">${esc(g.instructions)}</p>` : '';
+    return `<section id="${esc(g.anchor)}" class="q-section"><h3>${esc(title(g))}<span class="range">Q${esc(g.range)}</span></h3>${directions}<p class="group-hint">${esc(instruction)}</p>${questionDiagram(g.figure)}${summaryContext(g)}${opts}${bank}${g.items.map(q=>questionCard(a,n,g,q)).join('')}${flow}</section>`;
   }).join('');
-  const hint=n.questionNote?'点题干看参考答案，点段落位置对照背景文。':'点题干查看答案，再点定位句回到原文。';
+  const hint=n.guideSource?'点题干查看答案，点段落定位查看双语提要。':n.questionNote?'点题干看参考答案，点段落位置对照背景文。':'点题干查看答案，再点定位句回到原文。';
   return {main:head+panels,side:asideLinks(groups.map(g=>[g.anchor,title(g)+' · Q'+g.range]),hint)};
 }
 function vocabularyCard(articleId, words) {
@@ -214,7 +220,7 @@ function vocabularyCard(articleId, words) {
 
 function languageView(a,n){
   const vocabulary = vocabularyCard(a.id, n.vocabulary);
-  const pairHint=n.questionNote?'按题号对照参考题表达与背景文措辞。':n.groups.length?'按题号对照题干与原文，按段落复习词义。':'对照原文表达和释义。';
+  const pairHint=n.guideSource?'按题号对照题干与段意中的表达。':n.questionNote?'按题号对照参考题表达与背景文措辞。':n.groups.length?'按题号对照题干与原文，按段落复习词义。':'对照原文表达和释义。';
   const pairs=`<section class="study-card" id="pairs"><h2>同义替换</h2><p class="section-hint">${pairHint}</p>${n.pairs.map(([qs,from,to,zh,ref,kind])=>`<div class="pair"><small>${esc(qs)}${kind?' · '+esc(kind):''}</small><div class="pair-main"><span lang="en">${esc(from)}</span><span class="swap">${kind==='原文释义'?'意为':'对应'}</span><mark lang="en">${esc(to)}</mark></div><p>${esc(zh)}</p>${loc(a.id,ref,'pairs','language')}</div>`).join('')}</section>`;
   const points=`<section class="study-card" id="points"><h2>高频考点解析</h2>${n.points.map(([title,num,body,ref])=>`<div class="point"><small>${esc(num)}</small><h3>${esc(title)}</h3><p>${esc(body)}</p>${loc(a.id,ref,'points','language')}</div>`).join('')}</section>`;
   const clauses=`<section class="study-card" id="clauses"><h2>从句拆解</h2>${n.clauses.map(([ref,title,main,scope,step])=>{const [p,s]=ref.split('.');const zh=n.paragraphs.find(x=>x.id===p).sentences[Number(s)-1][1];return `<div class="clause"><h3>${esc(title)}</h3><blockquote lang="en">${esc(addr(ref,n))}</blockquote><p><span class="term">主干　</span><span lang="en">${esc(main)}</span></p><p><span class="term">从句　</span>${esc(scope)}</p><p><span class="term">顺读　</span>${esc(step)}</p><details class="source-block"><summary>整句译文 ${icon('chevron')}</summary><p>${esc(zh)}</p></details>${loc(a.id,ref,'clauses','language')}</div>`}).join('')}</section>`;
@@ -235,10 +241,11 @@ function studyPage(article,n,tab,params,marked){
   const tabs=`<nav class="study-tabs" aria-label="速记分区">${Object.entries(titles).map(([key,label])=>`<a href="${esc(url(a.id,key))}" class="${tab===key?'active':''}" ${tab===key?'aria-current="page"':''}>${icon({article:'book',questions:'cards',language:'pen'}[key])}${label}</a>`).join('')}</nav>`;
   const view=tab==='questions'?questionView(a,n):tab==='language'?languageView(a,n):renderArticle(a,n,params);
   const subtitle=n.subtitle?`<p class="passage-subtitle" id="subtitle"><i lang="en">${esc(n.subtitle[0])}</i>　${esc(n.subtitle[1])}</p>`:'';
+  const source = n.guideSource ? `<p class="source-note">本页按原题段落整理双语提要。 <a class="text-link" href="${esc(n.guideSource.url)}" target="_blank" rel="noopener">查看配套题文（${esc(n.guideSource.name)}）</a></p>` : '';
   const reader = `<div class="reader-col">${view.main}</div>`;
   const layout = tab === 'article' ? ' with-directory' : view.side ? '' : ' wide-reader';
   const columns = tab === 'article' ? view.side + reader : reader + view.side;
-  return `<div class="shell article-shell"><a href="#/index" class="back-link" data-back-index>${icon('list')} 返回篇目索引</a><header class="article-heading"><div>${meta}<h1 lang="en"><span class="${a.highlight?'highlight-title':''}">${esc(a.en)}</span></h1><p class="cn">${esc(a.zh)}</p>${subtitle}</div><button class="btn article-mark" data-book="${esc(a.id)}" aria-pressed="${marked}" aria-label="${marked?'移除书签':'加入书签'}">${icon('bookmark')}${marked?'已加书签':'加入书签'}</button></header>${variants}${tabs}<div class="study-grid${layout}">${columns}</div></div>`;
+  return `<div class="shell article-shell"><a href="#/index" class="back-link" data-back-index>${icon('list')} 返回篇目索引</a><header class="article-heading"><div>${meta}<h1 lang="en"><span class="${a.highlight?'highlight-title':''}">${esc(a.en)}</span></h1><p class="cn">${esc(a.zh)}</p>${subtitle}${source}</div><button class="btn article-mark" data-book="${esc(a.id)}" aria-pressed="${marked}" aria-label="${marked?'移除书签':'加入书签'}">${icon('bookmark')}${marked?'已加书签':'加入书签'}</button></header>${variants}${tabs}<div class="study-grid${layout}">${columns}</div></div>`;
 }
 function scrollElement(id,moveFocus=false){const el=document.getElementById(id);if(!el)return;el.scrollIntoView({behavior:'instant',block:'start'});if(moveFocus){const t=el.matches('details')?el.querySelector('summary'):el;if(t){if(!t.hasAttribute('tabindex'))t.tabIndex=-1;t.focus({preventScroll:true})}}}
 function updateBulkLabel(){const button=document.querySelector('#q-all span');if(!button)return;const all=[...document.querySelectorAll('.q-card')];button.textContent=all.length&&all.every(q=>q.open)?'遮住全部答案':'展开全部答案'}
