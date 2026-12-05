@@ -1,5 +1,5 @@
 import {icon,esc,url,labelRef,partStamp,safeGet,safeSet,announce} from './ui.js';
-import {studyPage,afterStudy,studyAction,groupNames} from './study.js?v=285ce44fdf';
+import {studyPage,afterStudy,studyAction,groupNames} from './study.js?v=9ef2f252df';
 const main=document.querySelector('#main');
 const countEl=document.querySelector('#mark-count');
 const topics = ['科技', '文化', '动植物', '环境', '历史', '教育', '心理', '医学健康', '经济管理', '公共社会'];
@@ -80,7 +80,7 @@ function fillFeaturedCard(card, article, note) {
   const paragraph = note.paragraphs.find(p => p.id === id) || first;
   const sentence = paragraph?.sentences[Number(number) - 1]?.[0] || paragraph?.sentences[0]?.[0];
   const background = article.sourceKind === 'background';
-  const excerptLabel = background ? '背景摘句' : article.sourceLabel?.includes('回忆') ? '回忆版摘句' : '原文摘句';
+  const excerptLabel = note.guideSource ? '段意摘句' : background ? '背景摘句' : article.sourceLabel?.includes('回忆') ? '回忆版摘句' : '原文摘句';
   card.querySelector('.file-kind').textContent = group ? (groupNames[group.subtype] || groupNames[group.type] || '题目速记') : background ? '背景阅读' : '纯阅读';
   card.querySelector('.text-link').href = group ? url(article.id, 'questions', {at: 'g-' + group.type}) : url(article.id);
   const quote = card.querySelector('.file-quote');
