@@ -1,5 +1,5 @@
 import {icon,esc,url,labelRef,partStamp,safeGet,safeSet,announce} from './ui.js';
-import {studyPage,afterStudy,studyAction,groupNames} from './study.js?v=1a268a6b4a';
+import {studyPage,afterStudy,studyAction,groupNames} from './study.js?v=285ce44fdf';
 const main=document.querySelector('#main');
 const countEl=document.querySelector('#mark-count');
 const topics = ['科技', '文化', '动植物', '环境', '历史', '教育', '心理', '医学健康', '经济管理', '公共社会'];
