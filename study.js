@@ -4,7 +4,7 @@ const shortNames={heading:'Heading',contain:'Contain',mc:'选择',tf:'T / F / NG
 const groupHints={heading:'从段落要点回想正确标题。',contain:'从题干中的细节回想它出现的段落。',mc:'点开题干，查看正确选项的中英文。',tf:'对照原文的事实，检查对象、范围和时间。',yn:'判断陈述是否符合作者的观点。',fill:'看保留空格的中文，回想英文原词。',wordbank:'根据中文空格回想英文词库中的答案。',short:'先用中文回想，再检查英文答案。',ending:'读完句首，回想能使原意完整的句尾。',match:'从题干的观点或特征定位对应的人物、地点或类别。'};
 const modes=[['parallel','逐句对照'],['original','只看原文'],['recall','遮住译文']];
 const zhTitles={article:'文章内容',questions:'题目速记',language:'语言考点'};
-const referenceRevision=3;
+const referenceRevision=4;
 let textMode=safeGet('ruby.ielts.recall.language-mode.v1','parallel');
 if(!modes.some(m=>m[0]===textMode))textMode='parallel';
 let questionOpen=new Map();
@@ -86,6 +86,12 @@ function renderPassageParagraph(paragraph, selected, returnLink, match, visible 
       return `<div class="dialogue-turn">${lines.slice(first - 1, end).join(' ')}</div>`;
     });
     body = lines.slice(0, dialogueTurns[0] - 1).join(' ') + `<blockquote class="passage-dialogue">${turns.join('')}</blockquote>`;
+  } else if (paragraph.paragraphBreaks?.length) {
+    const starts = [1, ...paragraph.paragraphBreaks];
+    body = starts.map((first, i) => {
+      const end = i + 1 < starts.length ? starts[i + 1] - 1 : lines.length;
+      return `<div class="source-paragraph">${lines.slice(first - 1, end).join(' ')}</div>`;
+    }).join('');
   }
   const toggle = match ? paragraphHeadingControl(id, visible) : '';
   const matchedTitle = match ? `<div id="matched-heading-${esc(id)}" class="matched-heading"${visible ? '' : ' hidden'}>
